@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tankarr
+  namespace: media
+  labels:
+    app: tankarr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tankarr
+  template:
+    metadata:
+      labels:
+        app: tankarr
+    spec:
+      nodeSelector:
+        media-node: "true"
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: tankarr
+          image: ghcr.io/renzodef/tankarr:latest
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: "America/Argentina/Buenos_Aires"
+            - name: TANKARR_SEARCH_LANGUAGES
+              value: "en,es,es-la"
+            - name: TANKARR_DEFAULT_LANGUAGE
+              value: "es"
+            - name: TANKARR_PROWLARR_URL
+              value: "http://prowlarr.media.svc.cluster.local:9696"
+            - name: TANKARR_QBITTORRENT_URL
+              value: "http://qbittorrent.media.svc.cluster.local:8080"
+            - name: TANKARR_QBITTORRENT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: qbittorrent-credentials
+                  key: WEBUI_USERNAME
+                  optional: true
+            - name: TANKARR_QBITTORRENT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: qbittorrent-credentials
+                  key: WEBUI_PASSWORD
+                  optional: true
+            - name: TANKARR_QBITTORRENT_SAVE_PATH
+              value: "/downloads/tankarr"
+            - name: TANKARR_TORRENT_DOWNLOAD_DIR
+              value: "/downloads"
+          ports:
+            - name: http
+              containerPort: 8787
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: library
+              mountPath: /library
+            - name: downloads
+              mountPath: /downloads
+              readOnly: true
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: tankarr-config
+        - name: library
+          persistentVolumeClaim:
+            claimName: manga-nfs
+        - name: downloads
+          persistentVolumeClaim:
+            claimName: downloads-nfs
